@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/logo.png?v=20261209" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description"
+    content="Premium solar mounting structures - rooftop, ground mount, and elevated solar structures." />
+  <title>SolStruct | Premium Solar Mounting Structures</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
+  <script type="module" crossorigin src="/assets/index-sLCyvCTW.js?v=20261209"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-BStWR7Vq.css?v=20261209">
+</head>
+
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      let lenis = null;
+      if (typeof Lenis !== "undefined") {
+        lenis = new Lenis({
+          duration: 1.4,
+          easing: function (t) { return Math.min(1, 1.001 - Math.pow(2, -10 * t)); },
+          smoothWheel: true,
+          wheelMultiplier: 0.7,
+          touchMultiplier: 1.5
+        });
+        function lenisRaf(time) {
+          lenis.raf(time);
+          requestAnimationFrame(lenisRaf);
+        }
+        requestAnimationFrame(lenisRaf);
+      }
+
+      const TOTAL_FRAMES = 240;
+      const bitmaps = new Array(TOTAL_FRAMES);
+      let preloadStarted = false;
+      let rafId = null;
+      let currentFrame = 0;
+      let targetFrame = 0;
+      let lastDrawn = -1;
+
+      function pad(n) {
+        return String(n).padStart(4, "0");
+      }
+
+      function preloadFrames(onFirstReady) {
+        if (preloadStarted) return;
+        preloadStarted = true;
+        for (let i = 0; i < TOTAL_FRAMES; i++) {
+          (function (idx) {
+            const img = new Image();
+            img.decoding = "async";
+            img.onload = function () {
+              if (typeof createImageBitmap === "function") {
+                createImageBitmap(img).then(function (bmp) {
+                  bitmaps[idx] = bmp;
+                  if (idx === 0 || lastDrawn === -1) onFirstReady(idx);
+                }).catch(function () {
+                  bitmaps[idx] = img;
+                  if (idx === 0 || lastDrawn === -1) onFirstReady(idx);
+                });
+              } else {
+                bitmaps[idx] = img;
+                if (idx === 0 || lastDrawn === -1) onFirstReady(idx);
+              }
+            };
+            img.src = "/frames/frame_" + pad(idx + 1) + ".jpg";
+          })(i);
+        }
+      }
+
+      function drawCover(ctx, canvas, source) {
+        if (!source || !canvas.width || !canvas.height) return false;
+        const iw = source.width || source.naturalWidth;
+        const ih = source.height || source.naturalHeight;
+        if (!iw || !ih) return false;
+        const cw = canvas.width;
+        const ch = canvas.height;
+        const scale = Math.max(cw / iw, ch / ih);
+        const dw = iw * scale;
+        const dh = ih * scale;
+        const dx = (cw - dw) / 2;
+        const dy = (ch - dh) / 2;
+        ctx.drawImage(source, dx, dy, dw, dh);
+        return true;
+      }
+
+      function setupHeroCanvas() {
+        const hero = document.querySelector(".hero");
+        const heroBg = document.querySelector(".hero-bg");
+        if (!hero || !heroBg || document.getElementById("hero-scroll-canvas")) return;
+
+        const canvas = document.createElement("canvas");
+        canvas.id = "hero-scroll-canvas";
+        heroBg.appendChild(canvas);
+        const ctx = canvas.getContext("2d", { alpha: false });
+
+        function resizeCanvas() {
+          const w = heroBg.clientWidth || window.innerWidth;
+          const h = heroBg.clientHeight || window.innerHeight;
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          canvas.width = Math.max(Math.floor(w * dpr), 1);
+          canvas.height = Math.max(Math.floor(h * dpr), 1);
+          lastDrawn = -1;
+        }
+
+        function updateTarget() {
+          const nav = document.querySelector(".navbar");
+          if (nav) {
+            if (document.body.contains(hero)) {
+              const rect = hero.getBoundingClientRect();
+              nav.classList.toggle("nav-after-hero", rect.bottom <= 80);
+            } else {
+              nav.classList.toggle("nav-after-hero", window.scrollY > 40);
+            }
+          }
+          if (!document.body.contains(hero)) return;
+          const rect = hero.getBoundingClientRect();
+          const vh = document.documentElement.clientHeight || window.innerHeight;
+          const isMobile = window.innerWidth <= 991;
+          const scrollable = isMobile ? Math.max(vh * 1.4, 1) : Math.max(hero.offsetHeight - vh, 1);
+          const scrolled = Math.min(Math.max(-rect.top, 0), scrollable);
+          targetFrame = (scrolled / scrollable) * (TOTAL_FRAMES - 1);
+        }
+
+        function tick() {
+          if (document.body.contains(canvas)) {
+            currentFrame += (targetFrame - currentFrame) * 0.08;
+            const idx = Math.min(Math.max(Math.round(currentFrame), 0), TOTAL_FRAMES - 1);
+            if (idx !== lastDrawn) {
+              const bmp = bitmaps[idx];
+              if (bmp && drawCover(ctx, canvas, bmp)) {
+                lastDrawn = idx;
+              }
+            }
+          }
+          rafId = requestAnimationFrame(tick);
+        }
+
+        resizeCanvas();
+        preloadFrames(function (loadedIdx) {
+          if (lastDrawn === -1 || loadedIdx === Math.round(currentFrame)) {
+            if (drawCover(ctx, canvas, bitmaps[loadedIdx])) {
+              lastDrawn = loadedIdx;
+            }
+          }
+        });
+
+        if (typeof ResizeObserver === "function") {
+          new ResizeObserver(function () {
+            resizeCanvas();
+            updateTarget();
+          }).observe(heroBg);
+        }
+        if (lenis) {
+          lenis.on("scroll", updateTarget);
+        }
+        window.addEventListener("scroll", updateTarget, { passive: true });
+        window.addEventListener("touchmove", updateTarget, { passive: true });
+        window.addEventListener("orientationchange", function () {
+          setTimeout(function () {
+            resizeCanvas();
+            updateTarget();
+          }, 120);
+        });
+        window.addEventListener("resize", function () {
+          resizeCanvas();
+          updateTarget();
+        }, { passive: true });
+
+        if (rafId) cancelAnimationFrame(rafId);
+        updateTarget();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      const observer = new MutationObserver(setupHeroCanvas);
+      observer.observe(document.body, { childList: true, subtree: true });
+      setupHeroCanvas();
+    })();
+  </script>
+</body>
+
+</html>
